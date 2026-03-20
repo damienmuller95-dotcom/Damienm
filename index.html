@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Gym Glücksrad</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #111;
+    color: white;
+}
+
+/* Header */
+header {
+    background: #000;
+    padding: 15px;
+    text-align: center;
+}
+
+/* Navigation */
+nav {
+    background: #222;
+    padding: 10px;
+    text-align: center;
+}
+
+nav a {
+    color: white;
+    margin: 10px;
+    text-decoration: none;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+nav a:hover {
+    color: #ff4444;
+}
+
+/* Sections */
+.section {
+    display: none;
+    padding: 20px;
+}
+
+.active {
+    display: block;
+}
+
+/* Wheel Section */
+#wheelSection {
+    text-align: center;
+    background: linear-gradient(to right, #000, #222);
+    min-height: 100vh;
+}
+
+.controls input {
+    padding: 10px;
+    border-radius: 5px;
+    border: none;
+}
+
+.controls button {
+    padding: 10px;
+    margin: 5px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background: #ff4444;
+    color: white;
+    font-weight: bold;
+}
+
+.controls button:hover {
+    background: #ff0000;
+}
+
+canvas {
+    margin-top: 20px;
+    background: white;
+    border-radius: 50%;
+}
+
+#pointer {
+    font-size: 40px;
+}
+
+.item {
+    margin: 5px;
+}
+
+#result {
+    font-size: 24px;
+    margin-top: 20px;
+    font-weight: bold;
+    color: #ff4444;
+}
+
+footer {
+    background: #000;
+    text-align: center;
+    padding: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🏋️ Gym Website</h1>
+</header>
+
+<nav>
+    <a onclick="showSection('home')">Start</a>
+    <a onclick="showSection('about')">Über mich</a>
+    <a onclick="showSection('wheelSection')">Gym Glücksrad</a>
+</nav>
+
+<!-- Start -->
+<div id="home" class="section active">
+    <h2>Willkommen 💪</h2>
+    <p>Heute entscheidet das Glücksrad dein Training!</p>
+</div>
+
+<!-- About -->
+<div id="about" class="section">
+    <h2>Über mich</h2>
+    <p>Hier kannst du dein Fitness-Ziel reinschreiben 😎</p>
+</div>
+
+<!-- Wheel -->
+<div id="wheelSection" class="section">
+
+<h1>🎡 Gym Glücksrad</h1>
+
+<div class="controls">
+    <input type="text" id="itemInput" placeholder="Workout hinzufügen">
+    <button onclick="addItem()">Hinzufügen</button>
+    <button onclick="spin()">Drehen</button>
+</div>
+
+<div id="itemsList"></div>
+
+<div id="pointer">⬇️</div>
+<canvas id="wheel" width="400" height="400"></canvas>
+
+<div id="result"></div>
+
+</div>
+
+<footer>
+    <p>© 2026 Gym Motivation</p>
+</footer>
+
+<audio id="spinSound" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<script>
+/* Navigation */
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+/* Gym Wheel */
+let items = JSON.parse(localStorage.getItem("gymWheel")) || [
+    "Leg Day 🦵",
+    "Chest Day 🏋️",
+    "Arms 💪",
+    "Back 🧍"
+];
+
+let startAngle = 0;
+let arc;
+let spinning = false;
+
+function saveItems() {
+    localStorage.setItem("gymWheel", JSON.stringify(items));
+}
+
+function drawWheel() {
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    arc = Math.PI * 2 / items.length;
+
+    ctx.clearRect(0,0,400,400);
+
+    items.forEach((item,i)=>{
+        const angle = startAngle + i * arc;
+
+        ctx.beginPath();
+        ctx.fillStyle = i % 2 === 0 ? "#ff4444" : "#999";
+        ctx.moveTo(200,200);
+        ctx.arc(200,200,200,angle,angle+arc);
+        ctx.fill();
+
+        ctx.save();
+        ctx.fillStyle = "black";
+        ctx.translate(200,200);
+        ctx.rotate(angle + arc/2);
+        ctx.fillText(item,120,0);
+        ctx.restore();
+    });
+}
+
+function updateList() {
+    const list = document.getElementById("itemsList");
+    list.innerHTML = "";
+
+    items.forEach((item,index)=>{
+        const div = document.createElement("div");
+        div.className="item";
+        div.innerHTML = item + ' <button onclick="removeItem('+index+')">❌</button>';
+        list.appendChild(div);
+    });
+
+    saveItems();
+}
+
+function addItem() {
+    const input = document.getElementById("itemInput");
+    if(input.value.trim() !== ""){
+        items.push(input.value);
+        input.value="";
+        updateList();
+        drawWheel();
+    }
+}
+
+function removeItem(index) {
+    items.splice(index,1);
+    updateList();
+    drawWheel();
+}
+
+function spin() {
+    if(spinning || items.length===0) return;
+
+    spinning=true;
+    document.getElementById("spinSound").play();
+
+    let spinAngle = Math.random()*3000 + 3000;
+    let duration = 4000;
+    let start=null;
+
+    function animate(t){
+        if(!start) start=t;
+        let progress = t - start;
+
+        startAngle += spinAngle / duration;
+        drawWheel();
+
+        if(progress < duration){
+            requestAnimationFrame(animate);
+        } else {
+            spinning=false;
+            showResult();
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+function showResult(){
+    let index = Math.floor(items.length - (startAngle/(Math.PI*2))*items.length % items.length) % items.length;
+    document.getElementById("result").innerText = "🔥 Heute: " + items[index];
+}
+
+updateList();
+drawWheel();
+</script>
+
+</body>
+</html>
+
